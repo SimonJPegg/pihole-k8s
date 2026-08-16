@@ -31,4 +31,4 @@ pihole:
 
 ## Release
 
-Tag `vX.Y.Z`. GitHub Actions packages and pushes to GHCR.
+Tag `X.Y.Z`. GitHub Actions packages and pushes to GHCR.
