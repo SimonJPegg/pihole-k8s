@@ -31,12 +31,11 @@
       }
     ]
   },
-  "description": "This is a Pi-hole dashboard when using the https://github.com/eko/pihole-exporter Prometheus exporter",
+  "description": "Pi-hole dashboard using the custom pihole-exporter Prometheus exporter",
   "editable": true,
   "fiscalYearStartMonth": 0,
-  "gnetId": 10176,
   "graphTooltip": 0,
-  "id": 66,
+  "id": null,
   "links": [],
   "panels": [
     {
@@ -56,7 +55,7 @@
           "refId": "A"
         }
       ],
-      "title": "🥧🕳️ Pi-hole",
+      "title": "Pi-hole",
       "type": "row"
     },
     {
@@ -128,10 +127,10 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_status{hostname=~'$node'}",
+          "expr": "pihole_status",
           "instant": true,
           "interval": "",
-          "legendFormat": "{{ legend }}",
+          "legendFormat": "",
           "refId": "A"
         }
       ],
@@ -202,7 +201,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_domains_being_blocked{hostname=~'$node'}",
+          "expr": "pihole_gravity_domains_being_blocked",
           "instant": false,
           "interval": "",
           "legendFormat": "",
@@ -276,7 +275,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_unique_domains{hostname=~'$node'}",
+          "expr": "pihole_unique_domains",
           "interval": "",
           "legendFormat": "",
           "refId": "A"
@@ -340,7 +339,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_top_queries{hostname=~'$node'}",
+          "expr": "pihole_top_queries",
           "instant": true,
           "interval": "",
           "legendFormat": "{{ domain }}",
@@ -406,13 +405,12 @@
           "sort": "none"
         }
       },
-      "pluginVersion": "6.1.4",
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_reply{hostname='$node'}",
+          "expr": "pihole_reply_type",
           "interval": "",
-          "legendFormat": "{{ type }}",
+          "legendFormat": "{{ reply_type }}",
           "refId": "A"
         }
       ],
@@ -474,7 +472,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_top_ads{hostname=~'$node'}",
+          "expr": "pihole_top_ads",
           "interval": "",
           "legendFormat": "{{ domain }}",
           "refId": "A"
@@ -580,7 +578,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_dns_queries_all_types{hostname=~'$node'}",
+          "expr": "pihole_dns_queries_today",
           "interval": "",
           "legendFormat": "{{ job }}",
           "refId": "A"
@@ -651,7 +649,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_ads_percentage_today{hostname=~'$node'}",
+          "expr": "pihole_ads_percentage_today",
           "instant": false,
           "interval": "",
           "legendFormat": "",
@@ -758,7 +756,7 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_ads_blocked_today{hostname=~'$node'}",
+          "expr": "pihole_ads_blocked_today",
           "instant": false,
           "interval": "",
           "legendFormat": "{{ job }}",
@@ -849,14 +847,14 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_queries_cached{hostname=~'$node'}",
+          "expr": "pihole_queries_cached",
           "interval": "",
           "legendFormat": "Queries cached",
           "refId": "A"
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_queries_forwarded{hostname=~'$node'}",
+          "expr": "pihole_queries_forwarded",
           "interval": "",
           "legendFormat": "Queries forwarded",
           "refId": "B"
@@ -946,9 +944,9 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_querytypes",
+          "expr": "pihole_query_type",
           "interval": "",
-          "legendFormat": "{{ type }}",
+          "legendFormat": "{{ query_type }}",
           "refId": "A"
         }
       ],
@@ -1310,23 +1308,7 @@
           },
           "unit": "short"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "pihole_unique_clients{hostname=\\\"127.0.0.1\\\",instance=\\\"localhost:9311\\\",job=\\\"pihole\\\"}"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "fixedColor": "#E0B400",
-                  "mode": "fixed"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       },
       "gridPos": {
         "h": 5,
@@ -1351,9 +1333,9 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_forward_destinations{hostname=~'$node'}",
+          "expr": "pihole_upstream_queries",
           "interval": "",
-          "legendFormat": "{{ destination }}",
+          "legendFormat": "{{ upstream }}",
           "refId": "A"
         }
       ],
@@ -1441,9 +1423,9 @@
       "targets": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "expr": "pihole_unique_clients{hostname=~'$node'}",
+          "expr": "pihole_clients_ever_seen",
           "interval": "",
-          "legendFormat": "{{ hostname }}",
+          "legendFormat": "clients ever seen",
           "refId": "A"
         }
       ],
@@ -1458,27 +1440,12 @@
   "templating": {
     "list": [
       {
-        "current": {
-          "selected": false,
-          "text": "pihole.example.com",
-          "value": "pihole.example.com"
-        },
-        "datasource": "${DS_PROMETHEUS}",
-        "definition": "label_values(pihole_ads_blocked_today, hostname)",
-        "hide": 0,
-        "includeAll": false,
-        "multi": false,
-        "name": "node",
-        "options": [],
-        "query": "label_values(pihole_ads_blocked_today, hostname)",
+        "name": "DS_PROMETHEUS",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
         "refresh": 1,
-        "regex": "",
-        "skipUrlSync": false,
-        "sort": 0,
-        "tagValuesQuery": "",
-        "tagsQuery": "",
-        "type": "query",
-        "useTags": false
+        "hide": 0
       }
     ]
   },
@@ -1516,6 +1483,6 @@
   "timezone": "",
   "title": "Pi-hole Exporter",
   "uid": "Pi-hole-Exporter",
-  "version": 4,
+  "version": 1,
   "weekStart": ""
 }

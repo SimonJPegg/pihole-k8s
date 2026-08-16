@@ -120,12 +120,12 @@ grafanaDashboard:
   # Deploy the dashboard ConfigMap to a different namespace (e.g. where Grafana lives)
   namespace: ""
 
-# -- Pi-hole Prometheus exporter sidecar
+# -- Pi-hole Prometheus exporter sidecar (v6 API compatible)
 exporter:
   enabled: true
   image:
-    repository: ekofr/pihole-exporter
-    tag: "v1.2.0"
+    repository: ghcr.io/noobextendsbot/pihole-exporter
+    tag: "latest"
     pullPolicy: IfNotPresent
   port: 9617
   resources: {}
