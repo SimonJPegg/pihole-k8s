@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pihole.fullname" . }}-config
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+data:
+  pihole.toml: |
+    # Rendered by Helm from pihole.config values.
+    # Do not edit directly — update values.yaml instead.
+
+    [dns]
+    {{- with .Values.pihole.config.dns }}
+    {{- if $.Values.doh.enabled }}
+      upstreams = ["127.0.0.1#{{ $.Values.doh.port }}"]
+    {{- else if .upstreams }}
+      upstreams = [{{ range $i, $v := .upstreams }}{{ if $i }}, {{ end }}"{{ $v }}"{{ end }}]
+    {{- else }}
+      upstreams = []
+    {{- end }}
+      listeningMode = "{{ .listeningMode }}"
+      port = {{ .port }}
+      domainNeeded = {{ .domainNeeded }}
+      expandHosts = {{ .expandHosts }}
+      bogusPriv = {{ .bogusPriv }}
+      dnssec = {{ .dnssec }}
+      blockTTL = {{ .blockTTL }}
+      queryLogging = {{ .queryLogging }}
+    {{- if .hosts }}
+      hosts = [
+    {{- range .hosts }}
+        "{{ . }}",
+    {{- end }}
+      ]
+    {{- end }}
+    {{- if .cnameRecords }}
+      cnameRecords = [
+    {{- range .cnameRecords }}
+        "{{ . }}",
+    {{- end }}
+      ]
+    {{- end }}
+    {{- if .revServers }}
+      revServers = [
+    {{- range .revServers }}
+        "{{ . }}",
+    {{- end }}
+      ]
+    {{- end }}
+
+      [dns.domain]
+    {{- with .domain }}
+        name = "{{ .name }}"
+        local = {{ .local }}
+    {{- end }}
+
+      [dns.cache]
+    {{- with .cache }}
+        size = {{ .size }}
+        optimizer = {{ .optimizer }}
+    {{- end }}
+
+      [dns.blocking]
+    {{- with .blocking }}
+        active = {{ .active }}
+        mode = "{{ .mode }}"
+    {{- end }}
+
+      [dns.rateLimit]
+    {{- with .rateLimit }}
+        count = {{ .count }}
+        interval = {{ .interval }}
+    {{- end }}
+    {{- end }}
+
+    [webserver]
+    {{- with .Values.pihole.config.webserver }}
+      port = "{{ .port }}"
+      domain = "{{ .domain }}"
+    {{- end }}
+
+    [misc]
+    {{- with .Values.pihole.config.misc }}
+      privacylevel = {{ .privacylevel }}
+      etc_dnsmasq_d = {{ .etc_dnsmasq_d }}
+    {{- end }}
+
+    [dhcp]
+    {{- with .Values.pihole.config.dhcp }}
+      active = {{ .active }}
+    {{- end }}

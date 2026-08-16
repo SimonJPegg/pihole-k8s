@@ -1,0 +1,17 @@
+apiVersion: v2
+type: application
+name: pihole
+description: Pi-hole v6 on Kubernetes.
+version: 0.1.0
+appVersion: "2026.05.0"
+home: https://github.com/simonjpegg/pihole-k8s
+sources:
+  - https://github.com/pi-hole/pi-hole
+  - https://github.com/pi-hole/FTL
+keywords:
+  - pihole
+  - dns
+  - adblock
+  - dnscrypt-proxy
+maintainers:
+  - name: Ciaran Kearney

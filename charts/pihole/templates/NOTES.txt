@@ -1,0 +1,19 @@
+Pi-hole {{ .Chart.AppVersion }} deployed as {{ include "pihole.fullname" . }}.
+
+DNS service: {{ include "pihole.fullname" . }}-dns ({{ .Values.serviceDns.type }})
+{{- if eq .Values.serviceDns.type "LoadBalancer" }}
+  Get the DNS IP:
+    kubectl get svc {{ include "pihole.fullname" . }}-dns -n {{ .Release.Namespace }} -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
+{{- end }}
+
+Web UI: {{ include "pihole.fullname" . }}-web ({{ .Values.serviceWeb.type }})
+{{- if .Values.ingress.enabled }}
+{{- range .Values.ingress.hosts }}
+  https://{{ .host }}/admin/
+{{- end }}
+{{- else }}
+  kubectl port-forward svc/{{ include "pihole.fullname" . }}-web -n {{ .Release.Namespace }} 8080:{{ .Values.serviceWeb.httpPort }}
+  http://localhost:8080/admin/
+{{- end }}
+
+Config is managed via TOML (ConfigMap). Whitelists/adlists live in the gravity DB on the PVC.

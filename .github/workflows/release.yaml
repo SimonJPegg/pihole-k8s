@@ -1,0 +1,39 @@
+name: Release Helm Chart
+
+on:
+  push:
+    tags: [ '*.*.*' ]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.15.0"
+
+      - name: Lint chart
+        run: helm lint charts/pihole
+
+      - name: Package chart
+        run: helm package charts/pihole --destination .deploy
+
+      - name: Push to GHCR OCI registry
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u ${{ github.actor }} --password-stdin
+          helm push .deploy/*.tgz oci://ghcr.io/${OWNER,,}/charts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: .deploy/*.tgz
+          generate_release_notes: true

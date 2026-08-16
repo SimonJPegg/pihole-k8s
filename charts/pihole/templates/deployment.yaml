@@ -1,0 +1,218 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pihole.fullname" . }}
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pihole.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "pihole.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "pihole.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: copy-config
+          image: busybox:1.36
+          command: ["sh", "-c", "cp /config/pihole.toml /etc/pihole/pihole.toml"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: data
+              mountPath: /etc/pihole
+      containers:
+        - name: pihole
+          image: {{ include "pihole.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.containerSecurityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            {{- if .Values.admin.enabled }}
+            - name: FTLCONF_webserver_api_password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pihole.adminSecretName" . }}
+                  key: {{ .Values.admin.secretKey }}
+            {{- end }}
+            {{- range $key, $val := .Values.extraEnvVars }}
+            - name: {{ $key }}
+              value: {{ $val | quote }}
+            {{- end }}
+          ports:
+            - name: dns-tcp
+              containerPort: {{ .Values.pihole.config.dns.port }}
+              protocol: TCP
+            - name: dns-udp
+              containerPort: {{ .Values.pihole.config.dns.port }}
+              protocol: UDP
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          volumeMounts:
+            - name: data
+              mountPath: /etc/pihole
+          startupProbe:
+            exec:
+              command:
+                - dig
+                - +norecurse
+                - +retry=0
+                - +time=2
+                - "@127.0.0.1"
+                - "-p"
+                - {{ .Values.pihole.config.dns.port | quote }}
+                - pi.hole
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+          livenessProbe:
+            exec:
+              command:
+                - dig
+                - +norecurse
+                - +retry=0
+                - +time=2
+                - "@127.0.0.1"
+                - "-p"
+                - {{ .Values.pihole.config.dns.port | quote }}
+                - pi.hole
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+          readinessProbe:
+            exec:
+              command:
+                - dig
+                - +norecurse
+                - +retry=0
+                - +time=2
+                - "@127.0.0.1"
+                - "-p"
+                - {{ .Values.pihole.config.dns.port | quote }}
+                - pi.hole
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- if .Values.doh.enabled }}
+        - name: dnscrypt-proxy
+          image: {{ .Values.doh.image.repository }}:{{ .Values.doh.image.tag }}
+          imagePullPolicy: {{ .Values.doh.image.pullPolicy }}
+          volumeMounts:
+            - name: dnscrypt-config
+              mountPath: /config/dnscrypt-proxy.toml
+              subPath: dnscrypt-proxy.toml
+              readOnly: true
+          ports:
+            - name: doh
+              containerPort: {{ .Values.doh.port }}
+              protocol: UDP
+            - name: doh-tcp
+              containerPort: {{ .Values.doh.port }}
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: {{ .Values.doh.port }}
+            failureThreshold: {{ .Values.doh.probes.startup.failureThreshold }}
+            periodSeconds: {{ .Values.doh.probes.startup.periodSeconds }}
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.doh.port }}
+            failureThreshold: {{ .Values.doh.probes.liveness.failureThreshold }}
+            periodSeconds: {{ .Values.doh.probes.liveness.periodSeconds }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.doh.port }}
+            failureThreshold: {{ .Values.doh.probes.readiness.failureThreshold }}
+            periodSeconds: {{ .Values.doh.probes.readiness.periodSeconds }}
+          {{- with .Values.doh.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- end }}
+        {{- if .Values.exporter.enabled }}
+        - name: exporter
+          image: {{ .Values.exporter.image.repository }}:{{ .Values.exporter.image.tag }}
+          imagePullPolicy: {{ .Values.exporter.image.pullPolicy }}
+          env:
+            - name: PIHOLE_HOSTNAME
+              value: "127.0.0.1"
+            - name: PIHOLE_PORT
+              value: "80"
+            - name: PIHOLE_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "pihole.adminSecretName" . }}
+                  key: {{ .Values.admin.secretKey }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.exporter.port }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            failureThreshold: 3
+            periodSeconds: 30
+          {{- with .Values.exporter.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "pihole.fullname" . }}-config
+        {{- if .Values.doh.enabled }}
+        - name: dnscrypt-config
+          configMap:
+            name: {{ include "pihole.fullname" . }}-dnscrypt
+        {{- end }}
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ default (printf "%s-data" (include "pihole.fullname" .)) .Values.persistence.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.podDnsConfig }}
+      dnsPolicy: None
+      dnsConfig:
+        {{- toYaml .Values.podDnsConfig | nindent 8 }}
+      {{- end }}

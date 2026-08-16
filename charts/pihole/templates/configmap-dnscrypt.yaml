@@ -1,0 +1,29 @@
+{{- if .Values.doh.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "pihole.fullname" . }}-dnscrypt
+  labels:
+    {{- include "pihole.labels" . | nindent 4 }}
+data:
+  dnscrypt-proxy.toml: |
+    listen_addresses = ['0.0.0.0:{{ .Values.doh.port }}']
+    max_clients = 250
+    ipv4_servers = true
+    ipv6_servers = false
+    dnscrypt_servers = true
+    doh_servers = true
+    require_dnssec = false
+    require_nolog = true
+    require_nofilter = false
+    force_tcp = false
+    timeout = 5000
+    keepalive = 30
+    server_names = [{{ range $i, $v := .Values.doh.serverNames }}{{ if $i }}, {{ end }}'{{ $v }}'{{ end }}]
+
+    [sources]
+      [sources.'public-resolvers']
+        urls = ['https://raw.githubusercontent.com/DNSCrypt/dnscrypt-resolvers/master/v3/public-resolvers.md', 'https://download.dnscrypt.info/resolvers-list/v3/public-resolvers.md']
+        cache_file = '/tmp/public-resolvers.md'
+        minisign_key = 'RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3'
+{{- end }}

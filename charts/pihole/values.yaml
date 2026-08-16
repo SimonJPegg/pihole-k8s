@@ -1,0 +1,194 @@
+# Pi-hole v6 Helm chart values.
+# TOML config is rendered from pihole.config below.
+# Whitelists/adlists are managed via the UI and persisted on the PVC.
+
+replicaCount: 1
+
+image:
+  repository: pihole/pihole
+  tag: ""  # defaults to appVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  automountServiceAccountToken: false
+
+# -- Pod-level settings
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+  # fsGroup: 1000
+
+containerSecurityContext: {}
+  # capabilities:
+  #   add: ["NET_BIND_SERVICE"]
+
+resources: {}
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # limits:
+  #   memory: 256Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# -- Encrypted DNS sidecar (dnscrypt-proxy for DoH/DNSCrypt)
+doh:
+  enabled: true
+  image:
+    repository: klutchell/dnscrypt-proxy
+    tag: "2.1.5"
+    pullPolicy: IfNotPresent
+  port: 5053
+  # Upstream resolvers. Uses Cloudflare family by default.
+  # See https://github.com/DNSCrypt/dnscrypt-resolvers
+  serverNames:
+    - "cloudflare-family"
+  resources: {}
+    # requests:
+    #   cpu: 50m
+    #   memory: 64Mi
+    # limits:
+    #   memory: 128Mi
+  probes:
+    startup:
+      failureThreshold: 10
+      periodSeconds: 3
+    liveness:
+      failureThreshold: 3
+      periodSeconds: 10
+    readiness:
+      failureThreshold: 3
+      periodSeconds: 10
+
+# -- DNS service (LoadBalancer)
+serviceDns:
+  type: LoadBalancer
+  port: 53
+  annotations: {}
+  # metallb.universe.tf/loadBalancerIPs: 192.168.0.2
+  externalTrafficPolicy: Local
+
+# -- Web UI service (ClusterIP)
+serviceWeb:
+  type: ClusterIP
+  httpPort: 80
+  httpsPort: 443
+  annotations: {}
+
+# -- Ingress for the web UI
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: dns.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: dns-tls
+  #    hosts:
+  #      - dns.example.com
+
+# -- Persistent volume for /etc/pihole (gravity.db, FTL db, etc.)
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  size: 2Gi
+  accessModes:
+    - ReadWriteOnce
+
+# -- PodMonitor for Prometheus
+podMonitor:
+  enabled: true
+  interval: 30s
+  scrapeTimeout: 10s
+
+# -- Pi-hole Prometheus exporter sidecar
+exporter:
+  enabled: true
+  image:
+    repository: ekofr/pihole-exporter
+    tag: "v1.2.0"
+    pullPolicy: IfNotPresent
+  port: 9617
+  resources: {}
+    # requests:
+    #   cpu: 50m
+    #   memory: 64Mi
+    # limits:
+    #   memory: 128Mi
+
+# -- Admin password. Use existingSecret to reference a pre-created secret.
+admin:
+  enabled: true
+  existingSecret: ""
+  secretKey: "password"
+  # password: ""  # only used if existingSecret is empty
+
+# -- Extra environment variables passed to the pihole container
+extraEnvVars: {}
+  # TZ: "Europe/Dublin"
+
+# -- Probes for the pihole container
+probes:
+  startup:
+    failureThreshold: 30
+    periodSeconds: 5
+  liveness:
+    failureThreshold: 3
+    periodSeconds: 10
+  readiness:
+    failureThreshold: 3
+    periodSeconds: 10
+
+# -- Pi-hole v6 TOML configuration.
+# This is rendered as pihole-FTL.conf and mounted into the container.
+# Structure mirrors the official TOML schema.
+# Only set keys you want to override; Pi-hole uses defaults for the rest.
+pihole:
+  config:
+    dns:
+      # FTL does NOT support DoH natively. Use IP addresses, hostnames, or IP#port.
+      upstreams: []
+      listeningMode: "ALL"
+      hosts: []
+      cnameRecords: []
+      port: 53
+      domainNeeded: false
+      expandHosts: false
+      bogusPriv: true
+      dnssec: false
+      blockTTL: 2
+      queryLogging: true
+      revServers: []
+      domain:
+        name: ""
+        local: true
+      cache:
+        size: 10000
+        optimizer: 3600
+      blocking:
+        active: true
+        mode: "NULL"
+      rateLimit:
+        count: 1000
+        interval: 60
+    webserver:
+      port: "80"
+      domain: "pi.hole"
+    misc:
+      privacylevel: 0
+      etc_dnsmasq_d: false
+    dhcp:
+      active: false
