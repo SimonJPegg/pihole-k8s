@@ -17,6 +17,8 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        # subPath mounts never see ConfigMap updates, so roll the pod when dnscrypt config changes.
+        checksum/dnscrypt: {{ include (print $.Template.BasePath "/configmap-dnscrypt.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -127,6 +129,12 @@ spec:
               mountPath: /config/dnscrypt-proxy.toml
               subPath: dnscrypt-proxy.toml
               readOnly: true
+            {{- if .Values.doh.forwardingRules }}
+            - name: dnscrypt-config
+              mountPath: /config/forwarding-rules.txt
+              subPath: forwarding-rules.txt
+              readOnly: true
+            {{- end }}
           ports:
             - name: doh
               containerPort: {{ .Values.doh.port }}

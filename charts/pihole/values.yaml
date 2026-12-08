@@ -52,6 +52,12 @@ doh:
   # See https://github.com/DNSCrypt/dnscrypt-resolvers
   serverNames:
     - "cloudflare-family"
+  # Send specific domains to plain-DNS resolvers instead of serverNames.
+  # Use when a filtering upstream blocks something you need, e.g. blocklist hosts with "nsfw" in the name.
+  # Queries for these domains bypass both dnscrypt and the upstream filter.
+  forwardingRules: []
+    # - domain: oisd.nl
+    #   servers: ["1.1.1.1", "1.0.0.1"]
   resources: {}
     # requests:
     #   cpu: 50m
